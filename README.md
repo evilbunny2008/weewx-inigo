@@ -1,10 +1,10 @@
-## What is the Inigo Plugin?
+## What is weewx-inigo?
 
-The Inigo plugin for [WeeWX](https://WeeWX.com) was created to feed current conditions and past statistics from WeeWX weather station software into the [WeeWX Weather App](https://play.google.com/store/apps/details?id=com.odiousapps.weewxweather).
+The weewx-inigo, previously Inigo plugin, is a python script and skins for [WeeWX](https://WeeWX.com), that was created to feed current conditions and past statistics from the WeeWX weather station software into the [WeeWX Weather App](https://play.google.com/store/apps/details?id=com.odiousapps.weewxweather).
 
 ## Preparing WeeWX
 
-Before you can use the app, you need to add this plugin to WeeWX. To find out more about setting up and running WeeWX, you can find more details on the [WeeWX website](https://weewx.com/downloads/).
+Before you can use the app, you need to add this extension in WeeWX. To find out more about setting up and running WeeWX, you can find more details on the [WeeWX website](https://weewx.com/downloads/).
 
 
 ## Peak Temperature Detection
@@ -26,7 +26,7 @@ or for pip installs
 pip install numpy
 ```
 
-## How to Install the InigoPlugin on WeeWX 5.3 or above
+## How to install weewx-inigo on WeeWX 5.3 or above
 
 ### Install with rain reset at midnight or when updating
 
@@ -105,7 +105,7 @@ pip install pandas skyfield
 You need to restart WeeWX to make the above changes work.
 
 ```
-sudo systemctl restart weewx
+sudo systemctl restart weewx.service
 ```
 
 ## Manually generating the Inigo-Dicts report
