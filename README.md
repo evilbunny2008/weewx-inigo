@@ -1,6 +1,6 @@
 ## What is weewx-inigo?
 
-The weewx-inigo, previously Inigo plugin, is a python script and skins for [WeeWX](https://WeeWX.com), that was created to feed current conditions and past statistics from the WeeWX weather station software into the [WeeWX Weather App](https://play.google.com/store/apps/details?id=com.odiousapps.weewxweather).
+The weewx-inigo extension, previously the Inigo plugin, is a python script and skins for [WeeWX](https://WeeWX.com), that feed current conditions and past statistics from the WeeWX database to [WeeWX Weather App](https://play.google.com/store/apps/details?id=com.odiousapps.weewxweather).
 
 ## Preparing WeeWX
 
