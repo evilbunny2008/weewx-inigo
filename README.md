@@ -1,11 +1,14 @@
 ## What is weewx-inigo?
 
-The weewx-inigo extension, previously the Inigo plugin, is a python script and skins for [WeeWX](https://WeeWX.com), that feed current conditions and past statistics from the WeeWX database to [WeeWX Weather App](https://play.google.com/store/apps/details?id=com.odiousapps.weewxweather).
+The weewx-inigo extension, previously the InigoPlugin, is a python script and skins for [WeeWX](https://WeeWX.com), that feed current conditions and past statistics from the WeeWX database to [WeeWX Weather App](https://play.google.com/store/apps/details?id=com.odiousapps.weewxweather).
 
 ## Preparing WeeWX
 
 Before you can use the app, you need to add this extension in WeeWX. To find out more about setting up and running WeeWX, you can find more details on the [WeeWX website](https://weewx.com/downloads/).
 
+You also need to have the [AggregatedValues extension](https://github.com/evilbunny2008/AggregatedValues) installed as all the processing is done in that extension, and the results are shared with all extensions installed, to reduce the report processing time by multiple factors of 10.
+
+If you want to publish loop data over MQTT you will need the [SinceLastArchiveAccumulator extension](https://github.com/evilbunny2008/SinceLastArchiveAccumulator) to track rainfall since the last archive cycle and the [MQTTPublishV2 extension](https://github.com/evilbunny2008/MQTTPublishV2), both are optional and not critical to core functionality but needed if using MQTT updates in the app.
 
 ## Peak Temperature Detection
 
@@ -26,12 +29,12 @@ or for pip installs
 pip install numpy
 ```
 
-## How to install weewx-inigo on WeeWX 5.3 or above
+## How to install weewx- on WeeWX 5.3 or above
 
 ### Install with rain reset at midnight or when updating
 
 ```
-sudo weectl extension install --yes https://github.com/evilbunny2008/InigoPlugin/archive/main.zip
+sudo weectl extension install --yes https://github.com/evilbunny2008/weewx-inigo/archive/main.zip
 ```
 
 ### Install with the rain reset at 9am
@@ -41,7 +44,7 @@ Historically rainfall in Australia was given to 9am, so it's useful for comparis
 WeeWX 5.3 allows command line arguments to be passed to extension installation scripts, so to use a different time of day use the --since-hour command line argument on first install with an hour between 0 and 23, otherwise midnight will be used.
 
 ```
-sudo weectl extension install --yes https://github.com/evilbunny2008/InigoPlugin/archive/main.zip --since-hour 9
+sudo weectl extension install --yes https://github.com/evilbunny2008/weewx-inigo/archive/main.zip --since-hour 9
 ```
 
 ### Non system package installs
@@ -49,7 +52,7 @@ sudo weectl extension install --yes https://github.com/evilbunny2008/InigoPlugin
 If WeeWX was installed using pip you will need to use full paths for both weectl and the weewx.conf file.
 
 ```
-sudo /opt/weewx/weewx-venv/bin/weectl extension install --yes --config /opt/weewx/weewx-data/weewx.conf https://github.com/evilbunny2008/InigoPlugin/archive/main.zip 
+sudo /opt/weewx/weewx-venv/bin/weectl extension install --yes --config /opt/weewx/weewx-data/weewx.conf https://github.com/evilbunny2008/weewx-inigo/archive/main.zip 
 ```
 
 ### Install with a public copy and a password protected copy with indoor readings
@@ -57,7 +60,7 @@ sudo /opt/weewx/weewx-venv/bin/weectl extension install --yes --config /opt/weew
 Use the --private-dir command line argument to generate a second set of JSON files in a sub-directory of HTML_ROOT. The private copy includes inTemp and inHumidity and the public copy leaves them out. Once set up, later upgrades keep the private reports, you don't need to pass --private-dir again.
 
 ```
-sudo weectl extension install --yes https://github.com/evilbunny2008/InigoPlugin/archive/main.zip --private-dir private
+sudo weectl extension install --yes https://github.com/evilbunny2008/weewx-inigo/archive/main.zip --private-dir private
 ```
 
 This adds Inigo-Data-Private, Inigo-Dicts-Private and Inigo-Last-Private to [StdReport] in weewx.conf, and sets include_indoor in each Inigo report. You can also set include_indoor = True or False by hand on any Inigo report.
