@@ -47,6 +47,10 @@ WeeWX 5.3 allows command line arguments to be passed to extension installation s
 sudo weectl extension install --yes https://github.com/evilbunny2008/weewx-inigo/archive/main.zip --since-hour 9
 ```
 
+### When the Inigo-Last report is generated
+
+The Inigo-Last report, which has yesterday's, last month's and last year's statistics, is generated on the first archive record after midnight, and when since-hour isn't 0, again on the first archive record after since-hour, once yesterday's rainfall is complete. If WeeWX was stopped at the time, it's generated on the first archive record after WeeWX starts again. It doesn't use report_timing, so upgrading removes the report_timing values older versions set for Inigo-Last and Inigo-Last-Private, any other report_timing you've set is left alone.
+
 ### Non system package installs
 
 If WeeWX was installed using pip you will need to use full paths for both weectl and the weewx.conf file.

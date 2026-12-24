@@ -4,6 +4,7 @@
 
 import configobj
 import os
+import re
 import stat
 import weeutil.weeutil
 import weewx
@@ -11,7 +12,7 @@ import weewx
 from weecfg.extension import ExtensionInstaller
 from weeutil.config import conditional_merge
 
-VERSION="2.2.1"
+VERSION="2.2.2"
 
 InigoDataConfig = {
     "skin": "Inigo-Data",
@@ -24,10 +25,10 @@ InigoDictsConfig = {
     "report_timing": "@yearly,@createIfMissing",
 }
 
+# Inigo-Last has no report_timing, its generator decides when to run, see InigoLastGenerator in inigo.py
 InigoLastConfig = {
     "skin": "Inigo-Last",
     "enable": "True",
-    "report_timing": "@daily,@createIfMissing",
 }
 
 InigoReportConfigs = {
@@ -57,6 +58,27 @@ def normalise_report_timing(report_timing):
         report_timing = ",".join(report_timing)
 
     return ",".join(part.strip() for part in report_timing.split(","))
+
+# report_timing values older versions set for Inigo-Last, or the common hand edits of them, after
+# normalise_report_timing(). Eg "@daily,@createIfMissing", "0 0,9 * * *,@createIfMissing" or "1 0 * * *"
+OLD_INIGO_LAST_TIMINGS = ("", "@daily,@createIfMissing", "@dailyCreateIfMissing")
+OLD_INIGO_LAST_CRON = re.compile(r"^[01]\s+0(,\d{1,2})?\s+\*\s+\*\s+\*(,@createIfMissing)?$")
+
+def remove_old_inigo_last_timing(report_dict):
+
+    # Inigo-Last now runs on the first archive record after midnight and after since_hour, a cron
+    # report_timing ran it on the record stamped exactly on the boundary, which belongs to the day
+    # that's ending, so yesterday's stats were for the day before. Remove the old defaults, but leave
+    # anything else the user has set.
+    if report_dict is None or "report_timing" not in report_dict:
+        return
+
+    report_timing = normalise_report_timing(report_dict["report_timing"])
+
+    if report_timing in OLD_INIGO_LAST_TIMINGS or OLD_INIGO_LAST_CRON.match(report_timing):
+        del report_dict["report_timing"]
+    else:
+        report_dict["report_timing"] = report_timing
 
 def is_integer(s):
 
@@ -239,19 +261,11 @@ class InigoInstaller(ExtensionInstaller):
             stdreport_dict["Inigo-Last"] = InigoLastConfig
             inigo_last_dict = stdreport_dict.get("Inigo-Last")
 
+        # InigoLastGenerator reads since_hour from the skin_dict, it generates on the first archive record
+        # after midnight for everything, and again after since_hour once yesterday's rain is complete
         inigo_last_dict["since_hour"] = since_hour
 
-        # Inigo-Last runs at midnight for everything, and again at since_hour once yesterday's rain is complete
-        report_timing = normalise_report_timing(inigo_last_dict.get("report_timing", ""))
-
-        if report_timing in ("", "@daily,@createIfMissing") or report_timing.startswith("0 0,"):
-            if since_hour == 0:
-                inigo_last_dict["report_timing"] = "@daily,@createIfMissing"
-            else:
-                inigo_last_dict["report_timing"] = f"0 0,{since_hour} * * *,@createIfMissing"
-
-        elif report_timing != "":
-            inigo_last_dict["report_timing"] = report_timing
+        remove_old_inigo_last_timing(inigo_last_dict)
 
         # Optionally generate a second, password protected, copy of the reports that includes indoor readings.
         # The public copy then leaves indoor readings out. Once set up, upgrades keep the existing settings.
@@ -283,6 +297,10 @@ class InigoInstaller(ExtensionInstaller):
                 private_dict["include_indoor"] = "True"
                 public_dict["include_indoor"] = "False"
 
+                if name == "Inigo-Last-Private":
+                    remove_old_inigo_last_timing(private_dict)
+
+                # Keep since_hour and any custom report_timing the same as the public copy
                 for key in ("since_hour", "cache_dir", "report_timing"):
                     if key in public_dict:
                         private_dict[key] = public_dict[key]

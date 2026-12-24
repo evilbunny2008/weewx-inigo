@@ -891,6 +891,161 @@ class InigoSearchList(weewx.cheetahgenerator.SearchList):
 
         return [{"inigo": {"ts": last_report_ts, "report": last_report}, "sort_dict": sort_dict, "raw_value": raw_value, "hour_ago": hour_ago, "hour_ago_time": hour_ago_time, "since_hour": since_hour, "include_indoor": include_indoor}]
 
+def period_day(timestamp, since_hour=0):
+    """
+    Return the date of the day an archive record belongs to, using the same rule as the
+    AggregatedValues extension, which calculates the yesterday_*, last_month_* and last_year_*
+    fields. A record stamped exactly on the boundary belongs to the day that's ending, the same
+    as weeutil's archive spans.
+
+    - since_hour 0: days run midnight to midnight and are dated by the day they start on.
+    - since_hour set: days run since_hour to since_hour and are dated by the day they end on.
+    """
+
+    dt = datetime.fromtimestamp(timestamp - 1)
+    if since_hour and dt.hour >= since_hour:
+        return dt.date() + timedelta(days=1)
+    return dt.date()
+
+class InigoLastGenerator(weewx.cheetahgenerator.CheetahGenerator):
+    """
+    Generates the Inigo-Last report once per period, on the first archive record processed after
+    midnight, and again on the first one after since_hour when since_hour isn't 0.
+
+    A cron report_timing renders the report from the record stamped exactly 00:00 (or since_hour),
+    which belongs to the day that's ending, so yesterday_* covered the day before yesterday. A cron
+    slot is also missed entirely if weeWX is down at the time. Instead, work out which period the
+    current record belongs to and generate when it differs from the period last generated for.
+    """
+
+    def __init__(self, config_dict, skin_dict, *args, **kwargs):
+
+        # Pass everything through, the ReportGenerator signature gained stop_event in weeWX 5.x
+        super(InigoLastGenerator, self).__init__(config_dict, skin_dict, *args, **kwargs)
+
+    def run(self):
+
+        report_name = self.skin_dict.get("REPORT_NAME", "Inigo-Last")
+
+        since_hour = 0
+        try:
+            since_hour = int(float(self.skin_dict.get("since_hour", 0)))
+        except (ValueError, TypeError):
+            pass
+
+        if not 0 <= since_hour <= 23:
+            since_hour = 0
+
+        # StdReport always passes gen_ts=None, while "weectl report run" always passes a timestamp
+        # (and a record), so a timestamp means a manual run, which always generates.
+        manual_run = self.gen_ts is not None
+
+        if not manual_run and not self.record:
+            log.debug(f"{self.__class__.__name__} {report_name} no archive record yet, waiting for one")
+            return
+
+        ts = self.gen_ts if manual_run else self.record.get("dateTime", None)
+        period = None
+        if ts is not None:
+            period = (period_day(ts), period_day(ts, since_hour))
+
+        state_filename = self.state_filename(report_name)
+        last_period = self.load_state(state_filename)
+
+        if manual_run:
+            log.debug(f"{self.__class__.__name__} {report_name} manual run, generating")
+
+        elif self.output_missing_or_old():
+            log.debug(f"{self.__class__.__name__} {report_name} output is missing or older than the template, generating")
+
+        elif period is not None and period == last_period:
+            log.debug(f"{self.__class__.__name__} {report_name} already generated for period {period}, skipping")
+            return
+
+        else:
+            log.debug(f"{self.__class__.__name__} {report_name} period changed from {last_period} to {period}, generating")
+
+        super(InigoLastGenerator, self).run()
+
+        if period is not None:
+            self.save_state(state_filename, report_name, period)
+
+    def state_filename(self, report_name):
+
+        state_dir = cache_dir
+
+        report_dict = self.config_dict.get("StdReport", {})
+        inigo_data_dict = report_dict.get("Inigo-Data", None)
+        if inigo_data_dict is not None:
+            state_dir = inigo_data_dict.get("cache_dir", state_dir)
+
+        # Each report using this skin, eg Inigo-Last and Inigo-Last-Private, keeps its own state
+        safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in report_name)
+
+        return os.path.join(state_dir, f"last-{safe_name}.pkl")
+
+    def load_state(self, state_filename):
+
+        try:
+            with open(state_filename, "rb") as f:
+                state = pickle.load(f)
+
+            if isinstance(state, dict):
+                return state.get("period", None)
+
+        except FileNotFoundError:
+            pass
+
+        except Exception as e:
+            log.error(f"{self.__class__.__name__} failed to load {state_filename}, e: {e}")
+
+        return None
+
+    def save_state(self, state_filename, report_name, period):
+
+        # Write to a temporary file and rename it over the old one. A rename only needs write access
+        # to the directory, so it works even if the old file was created by root via weectl.
+        tmp_filename = f"{state_filename}.{os.getpid()}.tmp"
+
+        try:
+            with open(tmp_filename, "wb") as f:
+                pickle.dump({"report": report_name, "period": period, "saved": int(time.time())}, f)
+
+            os.chmod(tmp_filename, stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IWGRP | stat.S_IROTH)
+            os.replace(tmp_filename, state_filename)
+
+        except Exception as e:
+            log.error(f"{self.__class__.__name__} failed to save {state_filename}, e: {e}")
+
+            try:
+                os.remove(tmp_filename)
+            except OSError:
+                pass
+
+    def output_missing_or_old(self):
+
+        weewx_root = self.config_dict.get("WEEWX_ROOT", "")
+        skin_dir = os.path.join(weewx_root, self.skin_dict.get("SKIN_ROOT", ""), self.skin_dict.get("skin", ""))
+        html_dest_dir = os.path.join(weewx_root, self.skin_dict.get("HTML_ROOT", ""))
+
+        for template in dict_search(self.skin_dict.get("CheetahGenerator", None), "template"):
+
+            if not template.endswith(".tmpl"):
+                continue
+
+            output_filename = os.path.join(html_dest_dir, template[:-5])
+
+            if not os.path.exists(output_filename):
+                return True
+
+            # A new template, eg from an upgrade, should be used straight away
+            template_filename = os.path.join(skin_dir, template)
+
+            if os.path.exists(template_filename) and os.path.getmtime(template_filename) > os.path.getmtime(output_filename):
+                return True
+
+        return False
+
 class InigoService(weewx.engine.StdService):
 
     def __init__(self, engine, config_dict):
