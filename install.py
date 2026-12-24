@@ -83,7 +83,7 @@ class InigoInstaller(ExtensionInstaller):
             name="Inigo",
             description="A skin to feed data to weeWx app",
             author="John Smith",
-            author_email="deltafoxtrot256+InigoPlugin@gmail.com",
+            author_email="deltafoxtrot256+weewx-inigo@gmail.com",
             data_services="user.inigo.InigoService",
             config={
                 "StdReport": InigoReportConfigs
@@ -145,7 +145,7 @@ class InigoInstaller(ExtensionInstaller):
             del np
         except (ImportError, Exception):
             fatal_error("The numpy python module wasn't detected, this is required to detect peak daily temperature in real time.\n\n"\
-                        "Please view this wiki page for installation details: https://github.com/evilbunny2008/InigoPlugin/blob/main/README.md")
+                        "Please view this wiki page for installation details: https://github.com/evilbunny2008/weewx-inigo/blob/main/README.md")
 
         stdreport_dict = engine.config_dict.get("StdReport", None)
         if stdreport_dict is None:

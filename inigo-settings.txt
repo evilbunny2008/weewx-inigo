@@ -1,4 +1,4 @@
-# See https://github.com/evilbunny2008/weeWXWeatherApp/wiki/InigoSettings.txt for full details
+# See https://github.com/evilbunny2008/WeeWXWeatherApp/wiki/inigo_settings.txt for full details
 #
 # You can set a single URL and the app will base the other 2 on it
 
