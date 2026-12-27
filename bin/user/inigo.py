@@ -234,6 +234,8 @@ def processConfigDict(class_name, config_dict):
         if inigo_data_dict is not None:
              cache_dir = inigo_data_dict.get("cache_dir", cache_dir)
 
+    ensure_cache_dir(class_name, cache_dir)
+
     uid = os.getuid()
     statinfo = os.stat(cache_dir)
     cuid = statinfo.st_uid
@@ -244,6 +246,20 @@ def processConfigDict(class_name, config_dict):
     pickle_filename = os.path.join(cache_dir, "cache.pkl")
 
     log.debug(f"{class_name} Pickle filename set to {pickle_filename}")
+
+def ensure_cache_dir(class_name, directory):
+
+    if os.path.isdir(directory):
+        return
+
+    if os.path.exists(directory):
+        fatal_error(f"{class_name} failed to start, {directory} exists but isn't a directory")
+
+    try:
+        os.makedirs(directory, exist_ok=True)
+        log.info(f"{class_name} created cache directory {directory}")
+    except OSError as e:
+        fatal_error(f"{class_name} failed to start, unable to create {directory}, e: {e}")
 
 def convert_to_int(str):
 
@@ -1008,6 +1024,8 @@ class InigoLastGenerator(weewx.cheetahgenerator.CheetahGenerator):
         tmp_filename = f"{state_filename}.{os.getpid()}.tmp"
 
         try:
+            os.makedirs(os.path.dirname(state_filename), exist_ok=True)
+
             with open(tmp_filename, "wb") as f:
                 pickle.dump({"report": report_name, "period": period, "saved": int(time.time())}, f)
 
