@@ -12,7 +12,7 @@ import weewx
 from weecfg.extension import ExtensionInstaller
 from weeutil.config import conditional_merge
 
-VERSION="2.2.2"
+VERSION="2.2.3"
 
 InigoDataConfig = {
     "skin": "Inigo-Data",
@@ -113,6 +113,7 @@ class InigoInstaller(ExtensionInstaller):
             files=[
                 ("bin/user",
                 ["bin/user/inigo.py",
+                 "bin/user/thsw.py",
                  "bin/user/xstats.py"]),
                 ("skins/Inigo-Data",
                 ["skins/Inigo-Data/inigo-data.json.tmpl",
